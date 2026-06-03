@@ -182,7 +182,6 @@ const ProblemDetail: React.FC = ()=>{
   // 个性化行为分析引导
 const handleLearningBehavior = (judgeInfo: any) => {
   // 只针对通过的情况进行分析引导
-  console.log("收到判题结果，开始行为分析...", judgeInfo);
   if (judgeInfo?.message === 'Accepted') {
     const duration = (Date.now() - startTime) / 1000;
     const primaryTag = problem?.tags && problem.tags.length > 0 ? problem.tags[0] : '当前知识点';
@@ -220,8 +219,6 @@ const submitProblem = () => {
   if (problem) {
     setResultLoading(true);
     doQuestionSubmitUsingPOST({ code, language, questionId: problem.id }).then(res => {
-      console.log(res);
-      
       // ✅ 修改点：直接使用 res.data，因为它已经是 ID 字符串了
       // 增加 ?. 保护，防止 res 或 data 为空
       if (res?.data) {

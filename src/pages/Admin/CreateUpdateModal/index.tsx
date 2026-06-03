@@ -87,7 +87,6 @@ const CreateUpdateModal: React.FC<CreateModalProps> = ({visible, targetId, onCan
         id: targetId
       }).then(res => {
         if(res.code === 200){
-          console.log(res.data);
           const problemVo: API.Question = res.data;
 
           formRef.current?.setFieldValue('title',problemVo.title);
@@ -135,8 +134,6 @@ const CreateUpdateModal: React.FC<CreateModalProps> = ({visible, targetId, onCan
       }
     };
 
-    console.log(params);
-
     if(targetId === -1){
       addQuestionUsingPOST({
         ...params
@@ -176,7 +173,6 @@ const CreateUpdateModal: React.FC<CreateModalProps> = ({visible, targetId, onCan
 
   const handleClose = (removedTag: string) => {
     const newTags = tags.filter((tag) => tag !== removedTag);
-    console.log(newTags);
     setTags(newTags);
   };
 

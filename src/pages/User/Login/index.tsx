@@ -106,12 +106,9 @@ const Login: React.FC = () => {
           currentUser: res.data,
         })
         return;
-      } else {
-        console.log(res);
       }
     } catch (error) {
       const defaultLoginFailureMessage = '登录失败，请重试！';
-      console.log(error);
       message.error(defaultLoginFailureMessage);
     }
   };

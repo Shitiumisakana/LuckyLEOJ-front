@@ -2,9 +2,9 @@
 
 本项目是 LuckyLEOJ 判题系统的配套前端工程，基于 **React 18**、**Ant Design Pro** 和 **Umi 4** 构建。
 
-* **前端工程**: [LuckyLEOJ-front](https://www.google.com/search?q=https://github.com/Shitiumisakana/LuckyLEOJ-front)
+* **前端工程**: [LuckyLEOJ-front](https://github.com/Shitiumisakana/LuckyLEOJ-front)
 * **后端核心**: [LuckyLEOJ](https://github.com/Shitiumisakana/LuckyLEOJ)
-* **代码沙箱**: [LuckyLEOJ-sandbox](https://www.google.com/search?q=https://github.com/Shitiumisakana/LuckyLEOJ-sandbox) (基于 Docker 的安全判题环境)
+* **代码沙箱**: [LuckyLEOJ-sandbox](https://github.com/Shitiumisakana/LuckyLEOJ-sandbox) (基于 Docker 的安全判题环境)
 
 ## ✨ 核心特性
 * **编辑器集成**：集成 **Monaco Editor**，支持多语言代码高亮与编辑。
