@@ -8,7 +8,7 @@ import 'md-editor-rt/lib/style.css';
 import {getUUID} from "rc-select/es/hooks/useId";
 import {
   addQuestionUsingPOST,
-  getQuestionVOByIdUsingGET,
+  getQuestionByIdUsingGET,
   updateQuestionUsingPOST
 } from "@/services/lucky-oj-backend/question/questionController";
 
@@ -80,39 +80,61 @@ const CreateUpdateModal: React.FC<CreateModalProps> = ({visible, targetId, onCan
     setStackLimit(128);
   }
 
-  //有关targetId的
-  useEffect(() => {
-    if(targetId > 0){
-      getQuestionVOByIdUsingGET({
-        id: targetId
-      }).then(res => {
-        if(res.code === 200){
-          console.log(res.data);
-          const problemVo: API.Question = res.data;
-
-          formRef.current?.setFieldValue('title',problemVo.title);
-          setTags(problemVo.tags);
-          setDifficulty(problemVo.difficulty);
-          setContent(problemVo.content);
-          setAnswer(problemVo.answer);
-
-          const ids = Array.from({ length: problemVo.judgeCase.length }, () => getUUID());
-          formRef.current?.setFieldValue('judgeCase', problemVo.judgeCase.map((item, index) => {
-            return {
-              id: ids[index],
-              input: item.input,
-              output: item.output,
-            }
-          }))
-          setEditableRowKeys(ids);
-
-          setTimeLimit(problemVo.judgeConfig.timeLimit);
-          setMemoryLimit(problemVo.judgeConfig.memoryLimit);
-          setStackLimit(problemVo.judgeConfig.stackLimit);
-        }
-      })
+  const parseJsonField = <T,>(value: T | string | undefined, fallback: T): T => {
+    if (value === undefined || value === null) {
+      return fallback;
     }
-  }, [targetId]);
+    if (typeof value === 'string') {
+      try {
+        return JSON.parse(value) as T;
+      } catch {
+        return fallback;
+      }
+    }
+    return value;
+  };
+
+  const fillForm = (problem: API.Question) => {
+    const tags = parseJsonField<string[]>(problem.tags as string | string[], []);
+    const judgeCase = parseJsonField<API.JudgeCase[]>(problem.judgeCase as string | API.JudgeCase[], []);
+    const judgeConfig = parseJsonField<API.JudgeConfig>(
+      problem.judgeConfig as string | API.JudgeConfig,
+      { timeLimit: 1000, memoryLimit: 128, stackLimit: 128 },
+    );
+
+    formRef.current?.setFieldValue('title', problem.title);
+    setTags(tags);
+    setDifficulty(problem.difficulty || '简单');
+    setContent(problem.content || '');
+    setAnswer(problem.answer || '');
+
+    const ids = Array.from({ length: judgeCase.length }, () => getUUID());
+    formRef.current?.setFieldValue('judgeCase', judgeCase.map((item, index) => ({
+      id: ids[index],
+      input: item.input,
+      output: item.output,
+    })));
+    setEditableRowKeys(ids);
+
+    setTimeLimit(judgeConfig.timeLimit ?? 1000);
+    setMemoryLimit(judgeConfig.memoryLimit ?? 128);
+    setStackLimit(judgeConfig.stackLimit ?? 128);
+  };
+
+  useEffect(() => {
+    if (!visible) {
+      return;
+    }
+    if (targetId > 0) {
+      getQuestionByIdUsingGET({ id: targetId }).then(res => {
+        if (res.code === 0 && res.data) {
+          fillForm(res.data);
+        }
+      });
+    } else {
+      clearInput();
+    }
+  }, [visible, targetId]);
 
   //创建或更新题目
   const createUpdateProblem = ()=>{
@@ -225,7 +247,7 @@ const CreateUpdateModal: React.FC<CreateModalProps> = ({visible, targetId, onCan
     width={1000}
     maskClosable={false}
     open={visible}
-    title={<div style={{fontWeight: 600,fontSize: 16, textAlign: 'center'}}>创建题目</div>}
+    title={<div style={{fontWeight: 600,fontSize: 16, textAlign: 'center'}}>{targetId > 0 ? '编辑题目' : '创建题目'}</div>}
     centered={true}
     onCancel={()=>{
       // clearInput();

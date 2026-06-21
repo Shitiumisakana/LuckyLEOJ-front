@@ -189,6 +189,20 @@ export async function getSubmitSummaryUsingGET(options?: { [key: string]: any })
   });
 }
 
+/** recommendNextQuestion GET /api/question/recommend/next */
+export async function recommendNextQuestionUsingGET(
+  params?: { currentQuestionId?: number },
+  options?: { [key: string]: any },
+) {
+  return request<API.BaseResponseQuestionRecommendVO_>('/api/question/recommend/next', {
+    method: 'GET',
+    params: {
+      ...(params || {}),
+    },
+    ...(options || {}),
+  });
+}
+
 /** getProblemTags GET /api/question/tags */
 export async function getProblemTagsUsingGET(options?: { [key: string]: any }) {
   return request<API.BaseResponseListString_>('/api/question/tags', {

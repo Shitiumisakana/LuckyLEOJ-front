@@ -312,7 +312,7 @@ const Admin: React.FC =  () => {
       }}
       headerTitle="题库列表"
       toolBarRender={() => [
-        <Button key="button" icon={<PlusOutlined />} onClick={()=>setVisible(true)} type="primary">
+        <Button key="button" icon={<PlusOutlined />} onClick={() => { setTargetId(-1); setVisible(true); }} type="primary">
           新建
         </Button>,
       ]}

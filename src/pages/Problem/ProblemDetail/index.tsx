@@ -12,11 +12,13 @@ import {useModel, useParams} from "@@/exports";
 import {history} from "@umijs/max";
 import {useNavigate} from "umi";
 import LogDetail from "@/pages/Problem/ProblemDetail/compontents/LogDetail";
-import {Color} from "@/utils/constants";
+import {Color, SUBMIT_STATUS} from "@/utils/constants";
 import { notification } from 'antd';
 import {
   doQuestionSubmitUsingPOST,
-  getSafeQuestionVoByIdUsingGET
+  getQuestionSubmitVoByIdUsingGET,
+  getSafeQuestionVoByIdUsingGET,
+  recommendNextQuestionUsingGET,
 } from "@/services/lucky-oj-backend/question/questionController";
 import { doProblemRunUsingPOST} from "@/services/lucky-oj-backend/judge/judgeInnerController";
 
@@ -64,8 +66,8 @@ const ProblemDetail: React.FC = ()=>{
   const [difficultyColor, setDifficultyColor] = useState<string>('green');
 
   const [resultLoading, setResultLoading] = useState<boolean>(false);
-  const [startTime] = useState<number>(Date.now()); // 记录进入页面的时间
-  const [pasteCount, setPasteCount] = useState<number>(0); // 记录粘贴次数
+  const [startTime, setStartTime] = useState<number>(Date.now());
+  const [pasteCount, setPasteCount] = useState<number>(0);
 
   const [testInput, setTestInput] = useState<string>('');
   const [testResult, setTestResult] = useState<API.QuestionRunResult>();
@@ -99,28 +101,40 @@ const ProblemDetail: React.FC = ()=>{
     },
   ];
 
-  //首先获取题目的全部信息，根据id查询题目信息
+  // 根据路由 id 加载题目（切换题目时必须重新请求）
   useEffect(() => {
-    getSafeQuestionVoByIdUsingGET({
-      id: problemId
-    }).then(res => {
-      if(res.data){
+    if (!problemId || Number.isNaN(problemId)) {
+      return;
+    }
+    setLoading(true);
+    setProblem(undefined);
+    setResultLoading(false);
+    setPasteCount(0);
+    setStartTime(Date.now());
+    setTestResult(undefined);
+    setTestInput('');
+    getSafeQuestionVoByIdUsingGET({ id: problemId }).then((res) => {
+      if (res.data) {
         setProblem(res.data);
         setLoading(false);
-        switch (res.data.difficulty){
+        switch (res.data.difficulty) {
           case '简单':
-            setDifficultyColor(Color.EASY);break;
+            setDifficultyColor(Color.EASY);
+            break;
           case '中等':
-            setDifficultyColor(Color.MEDIUM);break;
+            setDifficultyColor(Color.MEDIUM);
+            break;
           case '困难':
-            setDifficultyColor(Color.HARD);break;
+            setDifficultyColor(Color.HARD);
+            break;
+          default:
+            setDifficultyColor(Color.EASY);
         }
       } else {
-        //文章不存在
         history.push('/');
       }
-    })
-  },[])
+    });
+  }, [problemId]);
 
   //监听路径参数变化
   useEffect(() => {
@@ -179,71 +193,137 @@ const ProblemDetail: React.FC = ()=>{
     })
   }
 
-  // 个性化行为分析引导
-const handleLearningBehavior = (judgeInfo: any) => {
-  // 只针对通过的情况进行分析引导
-  console.log("收到判题结果，开始行为分析...", judgeInfo);
-  if (judgeInfo?.message === 'Accepted') {
-    const duration = (Date.now() - startTime) / 1000;
-    const primaryTag = problem?.tags && problem.tags.length > 0 ? problem.tags[0] : '当前知识点';
+  const parseJudgeInfo = (raw: API.QuestionSubmitVO['judgeInfo']) => {
+    if (typeof raw === 'string') {
+      try {
+        return JSON.parse(raw || '{}');
+      } catch {
+        return {};
+      }
+    }
+    return raw || {};
+  };
 
-    // 逻辑 1：疑似抄袭（用时极短 < 1分钟 且 粘贴次数多）
-    if (duration < 60 && pasteCount > 3) {
-      notification.warning({
-        message: '🧐 学习建议',
-        description: `检测到代码录入速度极快，如果是参考了他人代码，建议针对 Java 的【${primaryTag}】逻辑进行手动重构，加深理解。`,
-        placement: 'topRight'
+  const showQuestionRecommend = () => {
+    if (!problem?.id) {
+      return;
+    }
+    recommendNextQuestionUsingGET({ currentQuestionId: problem.id }).then((res) => {
+      const rec = res?.data;
+      if (!rec?.questionId || rec.questionId === problem.id) {
+        return;
+      }
+      const recommendId = rec.questionId;
+      const recommendTitle = rec.title || '';
+      notification.info({
+        message: '个性化题目推荐',
+        description: rec.reason || `推荐练习：${recommendTitle}`,
+        placement: 'topRight',
+        duration: 10,
+        btn: (
+          <Button
+            type="primary"
+            size="small"
+            onClick={() => {
+              notification.destroy();
+              navigate(`/problemset/${recommendId}?tab=content`);
+            }}
+          >
+            去练习
+          </Button>
+        ),
       });
-    } 
-    // 逻辑 2：独立思考的进阶引导（用时适中且无粘贴）
-    else if (pasteCount === 0) {
+    });
+  };
+
+  const handleLearningBehavior = (judgeInfo: { message?: string }) => {
+    const status = judgeInfo?.message?.toUpperCase();
+    if (status !== 'ACCEPTED') {
+      return;
+    }
+    const duration = (Date.now() - startTime) / 1000;
+    const primaryTag =
+      problem?.tags && problem.tags.length > 0 ? problem.tags[0] : '当前知识点';
+
+    if (duration < 60 || pasteCount > 3) {
+      notification.warning({
+        message: '学习建议',
+        description: `代码录入较快，建议针对【${primaryTag}】手动重构以加深理解。`,
+        placement: 'topRight',
+      });
+    } else if (pasteCount === 0) {
       const nextDifficulty = problem?.difficulty === '简单' ? '中等' : '困难';
       notification.success({
-        message: '🚀 进阶挑战',
-        description: `太棒了！你独立完成了这道题。看来你对【${primaryTag}】掌握得很好，要不要试试【${nextDifficulty}】难度的题目？`,
-        placement: 'topRight'
+        message: '进阶挑战',
+        description: `独立完成本题，可尝试【${nextDifficulty}】难度巩固【${primaryTag}】。`,
+        placement: 'topRight',
       });
-    }
-    // 逻辑 3：勤奋鼓励（用时较长 > 10分钟）
-    else if (duration > 600) {
+    } else if (duration > 600) {
       notification.info({
-        message: '💪 渐入佳境',
-        description: `这份坚持很有价值！虽然耗时较长，但攻克【${primaryTag}】的过程对 Java 基础提升很大。`,
-        placement: 'topRight'
+        message: '渐入佳境',
+        description: `攻克【${primaryTag}】对 Java 基础很有帮助，请继续保持。`,
+        placement: 'topRight',
+      });
+    } else {
+      notification.success({
+        message: '挑战成功',
+        description: `恭喜通过【${primaryTag}】相关题目！`,
+        placement: 'topRight',
       });
     }
-  }
-};
+    showQuestionRecommend();
+  };
 
- //点击提交按钮
-const submitProblem = () => {
-  if (problem) {
-    setResultLoading(true);
-    doQuestionSubmitUsingPOST({ code, language, questionId: problem.id }).then(res => {
-      console.log(res);
-      
-      // ✅ 修改点：直接使用 res.data，因为它已经是 ID 字符串了
-      // 增加 ?. 保护，防止 res 或 data 为空
-      if (res?.data) {
-        changeTargetSubmitId(res.data.toString());
-
-        setTimeout(() => {
-           // 这里可以传入一个模拟的 Accepted 对象来触发逻辑
-           handleLearningBehavior({ message: 'Accepted' }); 
-        }, 3000); // 模拟判题结果返回的延迟
+  const pollSubmitJudgeResult = (submitId: number) => {
+    let attempts = 0;
+    const maxAttempts = 40;
+    const timer = window.setInterval(() => {
+      attempts += 1;
+      getQuestionSubmitVoByIdUsingGET({ id: submitId }).then((res) => {
+        const submit = res?.data;
+        if (!submit) {
+          return;
+        }
+        const finished =
+          submit.status === SUBMIT_STATUS.SUCCEED ||
+          submit.status === SUBMIT_STATUS.FAILED;
+        if (!finished && attempts < maxAttempts) {
+          return;
+        }
+        window.clearInterval(timer);
+        if (submit.status === SUBMIT_STATUS.SUCCEED) {
+          const judgeInfo = parseJudgeInfo(submit.judgeInfo);
+          if (judgeInfo?.message === 'Accepted') {
+            handleLearningBehavior(judgeInfo);
+          }
+        }
+      });
+      if (attempts >= maxAttempts) {
+        window.clearInterval(timer);
       }
+    }, 3000);
+  };
 
-      //如果当前在提交记录tab，要刷新
-      if (activeTab === 'log' && submitLogRef.current) {
-        // @ts-ignore
-        submitLogRef.current.reloadData();
-      }
-    }).finally(() => {
-      // 别忘了在结束时关闭 loading 状态
-      setResultLoading(false);
-    });
-  }
-};
+  const submitProblem = () => {
+    if (problem) {
+      setResultLoading(true);
+      doQuestionSubmitUsingPOST({ code, language, questionId: problem.id })
+        .then((res) => {
+          if (res?.data) {
+            const submitId = Number(res.data);
+            changeTargetSubmitId(submitId);
+            pollSubmitJudgeResult(submitId);
+          }
+          if (activeTab === 'log' && submitLogRef.current) {
+            // @ts-ignore
+            submitLogRef.current.reloadData();
+          }
+        })
+        .finally(() => {
+          setResultLoading(false);
+        });
+    }
+  };
 
   //获取控制台面板内容
   const getTerminalContent = () => {

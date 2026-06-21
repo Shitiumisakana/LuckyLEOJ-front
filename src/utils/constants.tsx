@@ -51,8 +51,8 @@ export const submitStatusIcon = new Map<number, any>([
 export const SUBMIT_STATUS = {
     WAITING: 0,
     RUNNING: 1,
-    FAILED: 2,
-    SUCCEED: 3
+    SUCCEED: 2,
+    FAILED: 3,
 }
 
 export const JUDGE_INFO_STATUS = {

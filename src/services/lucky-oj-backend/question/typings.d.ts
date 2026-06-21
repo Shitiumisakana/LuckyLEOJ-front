@@ -71,6 +71,21 @@ declare namespace API {
     message?: string;
   };
 
+  type BaseResponseQuestionRecommendVO_ = {
+    code?: number;
+    data?: QuestionRecommendVO;
+    message?: string;
+  };
+
+  type QuestionRecommendVO = {
+    questionId?: number;
+    title?: string;
+    difficulty?: string;
+    tag?: string;
+    reason?: string;
+    algorithmType?: string;
+  };
+
   type DeleteRequest = {
     id?: number;
   };
